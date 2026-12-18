@@ -31,7 +31,7 @@ processTestResources {
 
 dependencies {
 	// Avaje stack
-	annotationProcessor("io.avaje:avaje-inject-generator:12.7")
+	annotationProcessor("io.avaje:avaje-inject-generator:12.8")
 	annotationProcessor("io.avaje:avaje-http-jex-generator:3.12.1")
 	annotationProcessor("io.avaje:avaje-jsonb-generator:3.16")
 	implementation("io.avaje:avaje-inject:12.8")
