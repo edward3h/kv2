@@ -1,0 +1,21 @@
+name: kv2-fcgi
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: db
+      MYSQL_USER: kv2
+      MYSQL_PASSWORD: "12345"
+    ports: ["127.0.0.1:3307:3306"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ukv2", "-p12345"]
+      interval: 2s
+      retries: 30
+      start_period: 30s
+  apache:
+    build: .
+    ports: ["127.0.0.1:8088:80"]
+    volumes: ["../../build/fcgi/site:/srv/site"]
+    depends_on:
+      mysql: {condition: service_healthy}

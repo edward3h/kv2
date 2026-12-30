@@ -1,0 +1,13 @@
+Options -Indexes +ExecCGI
+DirectoryIndex kv2.fcgi
+
+RewriteEngine On
+RewriteBase /
+
+# Static files belong to Apache: a missing asset is a plain 404, never passed to kv2
+RewriteRule ^assets(/|$) - [L]
+
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+RewriteRule ^ kv2.fcgi [L,QSA]
