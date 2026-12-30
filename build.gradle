@@ -224,3 +224,7 @@ tasks.register('avajePluginsMarker') {
 tasks.named('compileJava') {
 	dependsOn 'avajePluginsMarker'
 }
+
+if (providers.gradleProperty('fcgi').present) {
+	apply from: 'gradle/fcgi.gradle'
+}

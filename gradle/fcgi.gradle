@@ -1,0 +1,13 @@
+// FastCGI packaging; applied only with -Pfcgi
+
+dependencies {
+	runtimeOnly('org.ethelred.fcgi:httpserver')
+}
+
+tasks.register('fcgiLib', Sync) {
+	group = 'fcgi'
+	description = 'Collect the runtime classpath for native-image'
+	from(tasks.named('jar'))
+	from(configurations.runtimeClasspath)
+	into(layout.buildDirectory.dir('fcgi/lib'))
+}

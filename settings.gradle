@@ -11,3 +11,8 @@ rootProject.name = "kv2"
 include 'rosterParser'
 include 'teaClient'
 include 'views'
+
+// -Pfcgi builds against a sibling checkout of https://github.com/edward3h/java-fcgi-ffm
+if (providers.gradleProperty('fcgi').present) {
+	includeBuild('../java-fcgi-ffm')
+}
