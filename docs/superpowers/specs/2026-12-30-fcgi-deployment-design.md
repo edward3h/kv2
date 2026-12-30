@@ -10,10 +10,27 @@ This is the _Cheapskate_ deployment stage described in `docs/architecture.md`.
 
 ## Constraints
 
-* The host is Dreamhost shared hosting: Ubuntu 24.04, x86_64, glibc 2.39, MySQL 8.0. It only has Java 8, so kv2 must be a GraalVM native binary.
+* The host is Dreamhost shared hosting: Ubuntu 24.04, x86_64, glibc 2.39, with a separate MySQL 8.4 server (`mysql.ordoacerbus.com`). It only has Java 8, so kv2 must be a GraalVM native binary.
 * The development machine has glibc 2.43, so the binary is built in an Ubuntu 24.04 container.
 * java-fcgi-ffm is not published to Maven Central.
-* `./gradlew run`, the tests and CI must behave as they do now.
+* The server must not run database migrations. They are a separate step, run at deployment time.
+* Apart from how migrations are run, `./gradlew run`, the tests and CI must behave as they do now.
+
+## Database migrations
+
+This change applies to every environment, not only FastCGI.
+
+* Liquibase moves out of the server into a `migrate` source set in the root project, with its own entry point. It reads `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`, applies the changelog and exits non-zero on failure.
+* `DataSourceFactory` only creates the connection pool. `liquibase-core` is no longer a runtime dependency of the server, so it is not in the native binary.
+* The changelog stays in `src/main/resources/db/`, where kiwiproc reads it at build time.
+
+| Environment | How migrations run |
+|---|---|
+| Local development | a `migrateDevDatabase` task, run after `startDevMySQL`; `run` depends on it |
+| Tests and UI tests | `MySQLContainerExtension` calls the migration code after starting the container |
+| Deployment | the deploy task runs it from the development machine, through an SSH tunnel via `nodetest` |
+
+The host only has Java 8, which cannot run Liquibase, hence the tunnel.
 
 ## Build
 
@@ -35,7 +52,6 @@ kv2 builds with Gradle 9.9.4 and java-fcgi-ffm with 9.6.1. The composite build u
 
 The binary is built with GraalVM for Java 25, with `--enable-native-access=ALL-UNNAMED`. Areas that will probably need reachability configuration:
 
-* Liquibase and its changelog files
 * MySQL Connector/J and HikariCP
 * JTE precompiled templates
 * static assets on the classpath: `assets/`, the TeaVM output and webjars
@@ -57,7 +73,7 @@ On the host, under `~/techtest3.ordoacerbus.com/`:
 | `kv2.env` | secrets, mode 600, outside the web root |
 | `logs/kv2.log` | application log, outside the web root |
 
-A Gradle task prepares these files and uploads them with `rsync`, without `--delete`. The secrets file is generated from kv2's local `.env`.
+A Gradle task builds these files, runs the migrations, and then uploads with `rsync`, without `--delete`. A failed migration stops the deployment before anything is uploaded. Between the migration and the upload the previous binary runs against the new schema, so a change that would break it needs to be split across two deployments. The secrets file is generated from kv2's local `.env`.
 
 The existing `public/.htaccess` is copied to `htaccess.bak` beside `public/` before the first upload. Replacing it means the whole site is served by kv2; the example binaries stay in place.
 
@@ -83,19 +99,18 @@ Further library bugs found along the way are fixed the same way.
 
 ## Known risks
 
-* **Migrations at startup.** Liquibase runs as each process starts. If the host kills a process mid-migration, the lock in `DATABASECHANGELOGLOCK` has to be cleared by hand. Accepted for this first attempt.
-* **Start-up time and process limits.** The host may start several processes and stop idle ones. The first request to a new process pays for dependency injection, the connection pool and the Liquibase check.
+* **Start-up time and process limits.** The host may start several processes and stop idle ones. The first request to a new process pays for dependency injection and the connection pool.
 
 ## Testing
 
 1. `./gradlew check` without `-Pfcgi` still passes.
-2. Run the native binary behind Apache with `mod_fcgid` in Docker, based on `java-fcgi-ffm/docker`, with a MySQL container. Check pages, assets, database reads and writes, and request bodies.
+2. Run the native binary behind Apache with `mod_fcgid` in Docker, based on `java-fcgi-ffm/docker`, with a MySQL 8.4 container migrated by the same step. Check pages, assets, database reads and writes, and request bodies.
 3. Deploy, then check with `curl`: the home page, a stylesheet, a script, a webjar asset, a database-backed page, and that `/dev/login` returns 404.
 4. Sign in with Discord in a browser (manual).
 
 ## Documentation
 
-Add a deployment section to `README.md` covering `-Pfcgi`, the sibling checkout and the deploy task, and update the Deployment section of `docs/architecture.md`, which still links to `fcgi-with-graal`.
+Add a deployment section to `README.md` covering migrations, `-Pfcgi`, the sibling checkout and the deploy task, and update the Deployment section of `docs/architecture.md`, which still links to `fcgi-with-graal`.
 
 ## Prerequisites from the maintainer
 
