@@ -54,12 +54,21 @@ The binary is built with GraalVM for Java 25, with `--enable-native-access=ALL-U
 
 * MySQL Connector/J and HikariCP
 * JTE precompiled templates
-* static assets on the classpath: `assets/`, the TeaVM output and webjars
 * Avaje Config YAML files
 * Nimbus JOSE (JWT)
 * HTTPS calls to Discord
 
 Configuration is gathered with the native-image tracing agent where possible and committed under `src/main/resources/META-INF/native-image/`.
+
+## Static files
+
+Apache serves static files; no request for one starts or reaches the FastCGI process.
+
+* A Gradle task collects what `AssetController` serves today into `public/assets/`, keeping the same URLs: `assets/**` from the classpath (the generated stylesheet and the TeaVM script) and the contents of `META-INF/resources/webjars/**`. It copies the same file types: `css`, `js`, `png` and `woff2`.
+* `.htaccess` serves existing files directly. A request under `/assets/` for a missing file gets Apache's 404 rather than being passed to kv2.
+* Directory listings are off.
+* The native binary does not embed these files.
+* `AssetController` stays, for `./gradlew run`.
 
 ## Deployment layout
 
@@ -67,13 +76,14 @@ On the host, under `~/techtest3.ordoacerbus.com/`:
 
 | Path | Contents |
 |---|---|
-| `public/kv2-bin` | native binary |
+| `bin/kv2-bin` | native binary, outside the web root so that it cannot be downloaded |
 | `public/kv2.fcgi` | shell wrapper: reads the secrets file, then `exec`s the binary |
-| `public/.htaccess` | routes requests to `kv2.fcgi` |
+| `public/.htaccess` | serves static files and routes other requests to `kv2.fcgi` |
+| `public/assets/` | static files |
 | `kv2.env` | secrets, mode 600, outside the web root |
 | `logs/kv2.log` | application log, outside the web root |
 
-A Gradle task builds these files, runs the migrations, and then uploads with `rsync`, without `--delete`. A failed migration stops the deployment before anything is uploaded. Between the migration and the upload the previous binary runs against the new schema, so a change that would break it needs to be split across two deployments. The secrets file is generated from kv2's local `.env`.
+A Gradle task builds these files, runs the migrations, and then uploads with `rsync`. Only `public/assets/` is uploaded with `--delete`, so that removed files do not linger; nothing else on the host is deleted. A failed migration stops the deployment before anything is uploaded. Between the migration and the upload the previous binary runs against the new schema, so a change that would break it needs to be split across two deployments. The secrets file is generated from kv2's local `.env`.
 
 The existing `public/.htaccess` is copied to `htaccess.bak` beside `public/` before the first upload. Replacing it means the whole site is served by kv2; the example binaries stay in place.
 
@@ -104,7 +114,7 @@ Further library bugs found along the way are fixed the same way.
 ## Testing
 
 1. `./gradlew check` without `-Pfcgi` still passes.
-2. Run the native binary behind Apache with `mod_fcgid` in Docker, based on `java-fcgi-ffm/docker`, with a MySQL 8.4 container migrated by the same step. Check pages, assets, database reads and writes, and request bodies.
+2. Run the native binary behind Apache with `mod_fcgid` in Docker, based on `java-fcgi-ffm/docker`, with a MySQL 8.4 container migrated by the same step. Check pages, that assets are served by Apache without reaching kv2, database reads and writes, and request bodies.
 3. Deploy, then check with `curl`: the home page, a stylesheet, a script, a webjar asset, a database-backed page, and that `/dev/login` returns 404.
 4. Sign in with Discord in a browser (manual).
 
