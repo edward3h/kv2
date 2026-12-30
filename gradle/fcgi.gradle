@@ -73,3 +73,11 @@ tasks.register('fcgiNativeImage', Exec) {
 }
 
 tasks.named('fcgiSite') { dependsOn('fcgiNativeImage') }
+
+tasks.register('deployFcgi', Exec) {
+	group = 'fcgi'
+	description = 'Migrate the database and upload kv2 to the test host'
+	dependsOn('fcgiNativeImage', 'fcgiStatic', 'migrateClasses')
+	commandLine 'deploy/deploy.sh',
+		(sourceSets.migrate.runtimeClasspath + files('src/main/resources')).asPath
+}

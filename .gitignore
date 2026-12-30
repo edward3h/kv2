@@ -23,3 +23,6 @@ supertool
 
 # Workaround: avaje-inject 12.7 @MainClass check looks for this in the project root
 /avaje-plugins.csv
+
+# Secrets for the FastCGI test deployment
+.env.deploy

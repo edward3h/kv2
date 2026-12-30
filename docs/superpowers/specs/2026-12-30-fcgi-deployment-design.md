@@ -40,7 +40,7 @@ A Gradle property, `fcgi`, turns on:
 
 * `includeBuild("../java-fcgi-ffm")` in `settings.gradle`
 * a `runtimeOnly` dependency on `org.ethelred.fcgi:httpserver`
-* the GraalVM native-image plugin and the deployment tasks
+* the native build and deployment tasks
 
 Without `-Pfcgi`, none of these apply. This matters because the `httpserver` module replaces the JDK's `HttpServer` provider whenever it is on the classpath, and falls back to CGI mode when standard input is not a socket.
 
@@ -50,7 +50,7 @@ kv2 builds with Gradle 9.9.4 and java-fcgi-ffm with 9.6.1. The composite build u
 
 ### Native image
 
-The binary is built with GraalVM for Java 25, with `--enable-native-access=ALL-UNNAMED`. Areas that will probably need reachability configuration:
+The binary is built by running GraalVM's `native-image` (Java 25) directly in the container, without the Gradle plugin, with `--enable-native-access=ALL-UNNAMED`. Areas that will probably need reachability configuration:
 
 * MySQL Connector/J and HikariCP
 * JTE precompiled templates
@@ -83,7 +83,7 @@ On the host, under `~/techtest3.ordoacerbus.com/`:
 | `kv2.env` | secrets, mode 600, outside the web root |
 | `logs/kv2.log` | application log, outside the web root |
 
-A Gradle task builds these files, runs the migrations, and then uploads with `rsync`. Only `public/assets/` is uploaded with `--delete`, so that removed files do not linger; nothing else on the host is deleted. A failed migration stops the deployment before anything is uploaded. Between the migration and the upload the previous binary runs against the new schema, so a change that would break it needs to be split across two deployments. The secrets file is generated from kv2's local `.env`.
+A Gradle task builds these files, runs the migrations, and then uploads with `rsync`. Only `public/assets/` is uploaded with `--delete`, so that removed files do not linger; nothing else on the host is deleted. A failed migration stops the deployment before anything is uploaded. Between the migration and the upload the previous binary runs against the new schema, so a change that would break it needs to be split across two deployments. The secrets file is generated from `.env.deploy`, which is separate from `.env` so that `./gradlew run` never picks up the test database.
 
 The existing `public/.htaccess` is copied to `htaccess.bak` beside `public/` before the first upload. Replacing it means the whole site is served by kv2; the example binaries stay in place.
 
@@ -106,6 +106,8 @@ kv2 shares the database with the java-fcgi-ffm examples. Before the first deploy
 The `httpserver` adapter writes only the first value of each response header, so a second `Set-Cookie` is lost. kv2's OAuth callback sets the session cookie and removes the state cookie in one response. Fix this in java-fcgi-ffm, on its own branch, with a test.
 
 Further library bugs found along the way are fixed the same way.
+
+The adapter also routed only on `SCRIPT_URL`, which Apache does not set for rewriting configured in `.htaccess`. It now falls back to the path of `REQUEST_URI`.
 
 ## Known risks
 
