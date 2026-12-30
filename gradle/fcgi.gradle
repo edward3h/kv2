@@ -48,3 +48,28 @@ tasks.register('fcgiSite', Sync) {
 		logs.setWritable(true, false) // Apache runs as www-data
 	}
 }
+
+tasks.register('fcgiBuilderImage', Exec) {
+	group = 'fcgi'
+	commandLine 'docker', 'build', '-t', 'kv2-native-builder', '-f', 'deploy/native-image.Dockerfile', 'deploy'
+}
+
+tasks.register('fcgiNativeImage', Exec) {
+	group = 'fcgi'
+	description = 'Build build/fcgi/bin/kv2-bin on Ubuntu 24.04'
+	dependsOn('fcgiLib', 'fcgiBuilderImage')
+	inputs.dir(layout.buildDirectory.dir('fcgi/lib'))
+	outputs.file(layout.buildDirectory.file('fcgi/bin/kv2-bin'))
+	def uid = providers.exec { commandLine 'id', '-u' }.standardOutput.asText.get().trim()
+	def gid = providers.exec { commandLine 'id', '-g' }.standardOutput.asText.get().trim()
+	commandLine 'docker', 'run', '--rm', '--user', "$uid:$gid",
+		'-v', "${layout.buildDirectory.dir('fcgi').get().asFile}:/work", '-w', '/work',
+		'kv2-native-builder', 'native-image',
+		'--no-fallback', '--enable-native-access=ALL-UNNAMED', '--enable-url-protocols=http,https',
+		'-H:+ReportExceptionStackTraces',
+		'-Djava.library.path=/usr/lib64:/lib64:/lib:/usr/lib:/usr/lib/x86_64-linux-gnu',
+		'-Dcom.zaxxer.hikari.useReflectionProxyFactory=true',
+		'-cp', 'lib/*', '-o', 'bin/kv2-bin', 'org.ethelred.kv2.Application'
+}
+
+tasks.named('fcgiSite') { dependsOn('fcgiNativeImage') }
