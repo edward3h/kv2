@@ -1,5 +1,7 @@
 Options -Indexes +ExecCGI
 DirectoryIndex kv2.fcgi
+# The host's own 404 page would be rewritten to kv2, so give Apache's 404s a fixed body
+ErrorDocument 404 "Not found"
 
 RewriteEngine On
 RewriteBase /
