@@ -14,8 +14,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 import org.ethelred.kv2.MySQLContainerExtension;
 import org.ethelred.kv2.dev.DevConfig;
+import org.ethelred.kv2.models.User;
+import org.ethelred.kv2.models.UserFlag;
 import org.ethelred.kv2.providers.discord.DiscordApiConfig;
 import org.ethelred.kv2.security.AuthFilter;
 import org.ethelred.kv2.security.JwtService;
@@ -186,6 +189,34 @@ public class OAuthControllerTest {
         var response = get("/assets/style.css");
         assertEquals(200, response.statusCode());
         assertTrue(response.headers().firstValue("Cache-Control").isEmpty());
+    }
+
+    @Test
+    public void logoutLinkSignsOut() throws Exception {
+        var jwt = jwtService.generate(new User("someone", "Someone", null, UserFlag.ROLE_USER));
+        var home = http.send(
+                HttpRequest.newBuilder(uri("/"))
+                        .header("Cookie", "JWT_TOKEN=" + jwt)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        var link = Pattern.compile("href=\"([^\"]*)\">Logout<").matcher(home.body());
+        assertTrue(link.find(), "no Logout link on the signed-in home page");
+
+        var response = http.send(
+                HttpRequest.newBuilder(uri(String.valueOf(link.group(1))))
+                        .header("Cookie", "JWT_TOKEN=" + jwt)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(302, response.statusCode());
+        var cookie = response.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("JWT_TOKEN="))
+                .findFirst()
+                .orElseThrow();
+        // the browser only drops the cookie if the path matches the one it was set with
+        assertTrue(cookie.contains("Path=/"), cookie);
+        assertTrue(cookie.contains("Expires=Sat, 1 Jan 2000"), cookie);
     }
 
     @Test
