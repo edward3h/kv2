@@ -11,6 +11,12 @@
             ]
         },
         {
+            "matchDatasources": ["docker"],
+            "matchDepNames": ["ubuntu"],
+            "description": "The FastCGI images must match the Dreamhost host (Ubuntu 24.04): a binary built against a newer glibc will not run there",
+            "enabled": false
+        },
+        {
             "matchDepNames": ["postcss-selector-parser"],
             "description": "Pinned via a pnpm override for GHSA-rj75-hqrm-r3gf; @tailwindcss/typography needs 6.x",
             "allowedVersions": "<7"
