@@ -17,6 +17,13 @@
             "enabled": false
         },
         {
+            "matchDatasources": ["docker"],
+            "matchDepNames": ["mysql"],
+            "matchFileNames": ["deploy/local/compose.yml"],
+            "description": "The local FastCGI test database matches the Dreamhost MySQL server (8.4)",
+            "enabled": false
+        },
+        {
             "matchDepNames": ["postcss-selector-parser"],
             "description": "Pinned via a pnpm override for GHSA-rj75-hqrm-r3gf; @tailwindcss/typography needs 6.x",
             "allowedVersions": "<7"
