@@ -90,7 +90,7 @@
               </label>
               <ul
                 tabindex="0"
-                class="menu dropdown-content text-black border-black"
+                class="menu dropdown-content bg-base-100 text-base-content border border-base-300 rounded-box"
               >
                 <li><a href="/oauth/logout">Logout</a></li>
                 <li>TODO</li>
