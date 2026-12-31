@@ -11,9 +11,7 @@
     @for(var stub : rosters)
       <tr>
         <td>
-          <a class="link link-neutral" href="/roster/${stub.id()}"
-            >${stub.title()}</a
-          >
+          <a class="link" href="/roster/${stub.id()}">${stub.title()}</a>
         </td>
         <td><a href="/roster/${stub.id()}/edit" class="btn">Edit</a></td>
       </tr>
