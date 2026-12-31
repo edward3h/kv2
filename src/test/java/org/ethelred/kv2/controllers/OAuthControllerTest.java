@@ -258,6 +258,14 @@ public class OAuthControllerTest {
                 .findFirst()
                 .orElseThrow();
 
+        // the state cookie is cleared; browsers only drop it if the path matches the one it was set with
+        var clearedStateCookie = callbackResponse.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("oauth_state="))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(stateCookieHeader.contains("Path=/"), stateCookieHeader);
+        assertTrue(clearedStateCookie.contains("Path=/"), clearedStateCookie);
+
         // Step 4: validate the JWT
         var jwtValue = jwtCookieHeader.split("=")[1].split(";")[0];
         var principal = jwtService.parse(jwtValue);

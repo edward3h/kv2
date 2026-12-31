@@ -51,7 +51,10 @@ public class OAuthController {
     @Get("/discord")
     public void discordLogin(Context ctx) {
         var state = UUID.randomUUID().toString();
-        ctx.cookie(STATE_COOKIE, state, 600); // 10 min TTL
+        // removeCookie deletes at "/", so the cookie has to be set there too
+        ctx.cookie(Context.Cookie.of(STATE_COOKIE, state)
+                .maxAge(java.time.Duration.ofMinutes(10))
+                .path("/"));
         var url = config.authorizeUrl()
                 + "?client_id=" + encode(config.clientId())
                 + "&redirect_uri=" + encode(config.redirectUri())
