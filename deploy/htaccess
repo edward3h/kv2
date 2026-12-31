@@ -3,6 +3,14 @@ DirectoryIndex kv2.fcgi
 # The host's own 404 page would be rewritten to kv2, so give Apache's 404s a fixed body
 ErrorDocument 404 "Not found"
 
+# Some hosts add a max-age to every page, which would let a browser reuse one person's page after
+# sign-in or sign-out. kv2 sets its own Cache-Control, so add nothing to its responses.
+<IfModule mod_expires.c>
+    <Files "kv2.fcgi">
+        ExpiresActive Off
+    </Files>
+</IfModule>
+
 RewriteEngine On
 RewriteBase /
 

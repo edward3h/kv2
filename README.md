@@ -52,7 +52,7 @@ The test deployment runs kv2 as a native FastCGI binary behind Apache, using [ja
 1. Run `deploy/init-env.sh` once to create `.env.deploy`.
 2. Run `./gradlew -Pfcgi deployFcgi`. It builds the binary, migrates the database, then uploads.
 
-Apache serves `/assets/`; everything else goes to kv2.
+Apache serves `/assets/`; everything else goes to kv2. kv2 marks its pages `Cache-Control: no-store`, and `deploy/htaccess` stops the host adding its own expiry to them. Browsers may keep assets for as long as the host says (30 days on the test host), so force a reload after a deploy that changes them.
 
 To test the binary locally:
 

@@ -173,6 +173,22 @@ public class OAuthControllerTest {
     }
 
     @Test
+    public void pagesAndRedirectsAreNotCacheable() throws Exception {
+        for (var path : new String[] {"/", "/oauth/discord", "/oauth/logout", "/roster/missing/edit"}) {
+            var response = get(path);
+            assertEquals(
+                    "no-store", response.headers().firstValue("Cache-Control").orElse(null), path);
+        }
+    }
+
+    @Test
+    public void assetsStayCacheable() throws Exception {
+        var response = get("/assets/style.css");
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Cache-Control").isEmpty());
+    }
+
+    @Test
     public void fullOAuthFlow() throws Exception {
         // Step 1: initiate login — OAuthController redirects to stub authorize URL
         var loginResponse = get("/oauth/discord");
