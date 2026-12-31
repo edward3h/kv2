@@ -40,11 +40,31 @@ Create a `.env` file in the project root with at least:
 ### Running
 
 ```
-docker compose up -d --wait mysql   # or: ./gradlew startDevMySQL
 ./gradlew run
 ```
 
-The app starts on http://localhost:8080.
+This starts MySQL with Docker Compose, applies any new database migrations, then starts the app on http://localhost:8080. The server never migrates the database itself; to run only the migrations, use `./gradlew migrateDevDatabase`.
+
+### Deploying (FastCGI)
+
+The test deployment runs kv2 as a native FastCGI binary behind Apache, using [java-fcgi-ffm](https://github.com/edward3h/java-fcgi-ffm) checked out beside this repository. You need Docker and SSH access to the host as `nodetest`.
+
+1. Run `deploy/init-env.sh` once to create `.env.deploy`.
+2. Run `./gradlew -Pfcgi deployFcgi`. It builds the binary, migrates the database, then uploads.
+
+Apache serves `/assets/`; everything else goes to kv2. kv2 marks its pages `Cache-Control: no-store`, and `deploy/htaccess` stops the host adding its own expiry to them. Browsers may keep assets for as long as the host says (30 days on the test host), so force a reload after a deploy that changes them.
+
+To test the binary locally:
+
+```
+docker compose -f deploy/local/compose.yml stop apache    # it holds the old binary open
+./gradlew -Pfcgi fcgiSite
+docker compose -f deploy/local/compose.yml up -d --wait mysql
+DB_URL=jdbc:mysql://localhost:3307/db ./gradlew migrateDevDatabase
+docker compose -f deploy/local/compose.yml up -d --build --wait
+```
+
+Then open http://localhost:8088. After changing dependencies or anything that uses reflection, record the native-image metadata again with `./gradlew -Pfcgi fcgiLib fcgiBuilderImage && deploy/trace.sh`.
 
 ### Testing
 

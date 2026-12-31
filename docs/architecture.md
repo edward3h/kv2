@@ -3,7 +3,7 @@ General architecture is a client - server - database application.
 
 ## Deployment
 I'm also considering different deployment stages to cope with growth.
-1. _Cheapskate_ mode. Everything is in a shared server Dreamhost account. The server runs as [FCGI](https://github.com/edward3h/fcgi-with-graal). Database is MySQL. Photo uploads are files on the server filesystem.
+1. _Cheapskate_ mode. Everything is in a shared server Dreamhost account. The server runs as a native FastCGI binary using [java-fcgi-ffm](https://github.com/edward3h/java-fcgi-ffm), with Apache serving static files. Database is MySQL, migrated at deployment time. Photo uploads are files on the server filesystem.
 2. VPS. Server can run standalone. Database could be anything but probably stick with MySQL.
 3. Cloud. AWS or equivalent. Server can run as Lambda or dedicated container(s) depending on traffic. Migrate database to DynamoDB - requires a model change but by the time it gets to this stage there should be better understanding of access patterns.
 

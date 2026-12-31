@@ -29,6 +29,15 @@ processTestResources {
 	exclude 'application-test.properties'
 }
 
+sourceSets {
+	migrate
+}
+
+configurations {
+	migrateCompileOnly.extendsFrom(compileOnly)
+	testImplementation.extendsFrom(migrateImplementation)
+}
+
 dependencies {
 	// Avaje stack
 	annotationProcessor("io.avaje:avaje-inject-generator:12.8")
@@ -44,8 +53,13 @@ dependencies {
 
 	// Database
 	implementation("com.zaxxer:HikariCP:7.1.0")
-	implementation("org.liquibase:liquibase-core:5.0.5")
 	runtimeOnly("mysql:mysql-connector-java:8.0.33")
+
+	// Migrations: a separate entry point, not part of the server
+	migrateImplementation("org.liquibase:liquibase-core:5.0.5")
+	migrateRuntimeOnly("mysql:mysql-connector-java:8.0.33")
+	migrateRuntimeOnly("io.jstach.rainbowgum:rainbowgum-slf4j:1.0.1")
+	testImplementation(sourceSets.migrate.output)
 
 	// JWT
 	implementation("com.nimbusds:nimbus-jose-jwt:10.11.1")
@@ -101,6 +115,8 @@ testing {
 			dependencies {
 				implementation(project())
 				implementation(sourceSets.test.output)
+				implementation(sourceSets.migrate.output)
+				implementation("org.liquibase:liquibase-core:5.0.5")
 				implementation("com.microsoft.playwright:playwright:1.66.1")
 				implementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
 				implementation("org.testcontainers:testcontainers-junit-jupiter")
@@ -168,8 +184,20 @@ if (envFile.exists()) {
 	}
 }
 
-tasks.named('run') {
+tasks.register('migrateDevDatabase', JavaExec) {
+	group = 'dev'
+	description = 'Apply database migrations to the local MySQL'
 	dependsOn 'startDevMySQL'
+	classpath = sourceSets.migrate.runtimeClasspath + files('src/main/resources')
+	mainClass = 'org.ethelred.kv2.migrate.Migrate'
+	// an exported DB_URL wins over the default, for the local FastCGI test
+	environment(DB_URL: providers.environmentVariable('DB_URL').getOrElse('jdbc:mysql://localhost:3306/db'),
+	DB_USERNAME: 'kv2', DB_PASSWORD: '12345')
+	environment dotenvVars
+}
+
+tasks.named('run') {
+	dependsOn 'migrateDevDatabase'
 	// MySQL is stopped by the dev shutdown hook in Application, so no finalizedBy is needed
 	//finalizedBy 'stopDevMySQL'
 	systemProperty "avaje.profiles", "dev"
@@ -195,4 +223,8 @@ tasks.register('avajePluginsMarker') {
 
 tasks.named('compileJava') {
 	dependsOn 'avajePluginsMarker'
+}
+
+if (providers.gradleProperty('fcgi').present) {
+	apply from: 'gradle/fcgi.gradle'
 }

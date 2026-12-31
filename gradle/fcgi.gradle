@@ -1,0 +1,83 @@
+// FastCGI packaging; applied only with -Pfcgi
+
+dependencies {
+	runtimeOnly('org.ethelred.fcgi:httpserver')
+}
+
+tasks.register('fcgiLib', Sync) {
+	group = 'fcgi'
+	description = 'Collect the runtime classpath for native-image'
+	from(tasks.named('jar'))
+	from(configurations.runtimeClasspath)
+	into(layout.buildDirectory.dir('fcgi/lib'))
+}
+
+def staticTypes = ['css', 'js', 'png', 'woff2']
+
+tasks.register('fcgiStatic', Sync) {
+	group = 'fcgi'
+	description = 'Collect the files Apache serves under /assets/'
+	dependsOn(configurations.runtimeClasspath)
+	from({ configurations.runtimeClasspath.files.findAll { it.name.endsWith('.jar') }.collect { zipTree(it) } }) {
+		staticTypes.each {
+			include "assets/**/*.$it"
+			include "META-INF/resources/webjars/**/*.$it"
+		}
+		eachFile {
+			path = path.replaceFirst('^(assets|META-INF/resources/webjars)/', '')
+		}
+		includeEmptyDirs = false
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	into(layout.buildDirectory.dir('fcgi/static/assets'))
+}
+
+tasks.register('fcgiSite', Sync) {
+	group = 'fcgi'
+	description = 'Assemble the host layout for the local Apache test'
+	from(layout.buildDirectory.dir('fcgi/static')) { into 'public' }
+	from('deploy/htaccess') { into 'public'; rename { '.htaccess' } }
+	from('deploy/kv2.fcgi') { into 'public'; filePermissions { unix('rwxr-xr-x') } }
+	from('deploy/local/kv2.env')
+	from(layout.buildDirectory.file('fcgi/bin/kv2-bin')) { into 'bin'; filePermissions { unix('rwxr-xr-x') } }
+	into(layout.buildDirectory.dir('fcgi/site'))
+	dependsOn('fcgiStatic')
+	doLast {
+		def logs = layout.buildDirectory.dir('fcgi/site/logs').get().asFile
+		logs.mkdirs()
+		logs.setWritable(true, false) // Apache runs as www-data
+	}
+}
+
+tasks.register('fcgiBuilderImage', Exec) {
+	group = 'fcgi'
+	commandLine 'docker', 'build', '-t', 'kv2-native-builder', '-f', 'deploy/native-image.Dockerfile', 'deploy'
+}
+
+tasks.register('fcgiNativeImage', Exec) {
+	group = 'fcgi'
+	description = 'Build build/fcgi/bin/kv2-bin on Ubuntu 24.04'
+	dependsOn('fcgiLib', 'fcgiBuilderImage')
+	inputs.dir(layout.buildDirectory.dir('fcgi/lib'))
+	outputs.file(layout.buildDirectory.file('fcgi/bin/kv2-bin'))
+	def uid = providers.exec { commandLine 'id', '-u' }.standardOutput.asText.get().trim()
+	def gid = providers.exec { commandLine 'id', '-g' }.standardOutput.asText.get().trim()
+	commandLine 'docker', 'run', '--rm', '--user', "$uid:$gid",
+		'-v', "${layout.buildDirectory.dir('fcgi').get().asFile}:/work", '-w', '/work',
+		'kv2-native-builder', 'native-image',
+		'--no-fallback', '--enable-native-access=ALL-UNNAMED', '--enable-url-protocols=http,https',
+		'-H:+ReportExceptionStackTraces',
+		'-Djava.library.path=/usr/lib64:/lib64:/lib:/usr/lib:/usr/lib/x86_64-linux-gnu',
+		'-Dcom.zaxxer.hikari.useReflectionProxyFactory=true',
+		'-cp', 'lib/*', '-o', 'bin/kv2-bin', 'org.ethelred.kv2.Application'
+}
+
+tasks.named('fcgiSite') { dependsOn('fcgiNativeImage') }
+
+tasks.register('deployFcgi', Exec) {
+	group = 'fcgi'
+	description = 'Migrate the database and upload kv2 to the test host'
+	dependsOn('fcgiNativeImage', 'fcgiStatic', 'migrateClasses')
+	commandLine 'deploy/deploy.sh',
+		(sourceSets.migrate.runtimeClasspath + files('src/main/resources')).asPath
+}

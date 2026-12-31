@@ -8,17 +8,9 @@ import io.avaje.inject.Bean;
 import io.avaje.inject.Factory;
 import jakarta.inject.Named;
 import javax.sql.DataSource;
-import liquibase.Liquibase;
-import liquibase.database.DatabaseFactory;
-import liquibase.database.jvm.JdbcConnection;
-import liquibase.resource.ClassLoaderResourceAccessor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Factory
 public class DataSourceFactory {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DataSourceFactory.class);
-
     @Bean
     @SuppressWarnings("nullness")
     public DataSourceConfig dataSourceConfig(Configuration config) {
@@ -41,19 +33,6 @@ public class DataSourceFactory {
             hikari.setUsername(username);
             hikari.setPassword(config.password());
         }
-        var ds = new HikariDataSource(hikari);
-        runLiquibase(ds);
-        return ds;
-    }
-
-    private void runLiquibase(DataSource ds) {
-        try (var conn = ds.getConnection()) {
-            var database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(conn));
-            var liquibase = new Liquibase("db/liquibase-changelog.xml", new ClassLoaderResourceAccessor(), database);
-            liquibase.update("");
-            LOGGER.info("Liquibase migrations applied");
-        } catch (Exception e) {
-            throw new RuntimeException("Liquibase migration failed", e);
-        }
+        return new HikariDataSource(hikari);
     }
 }

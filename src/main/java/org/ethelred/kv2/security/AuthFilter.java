@@ -22,6 +22,11 @@ public class AuthFilter {
     }
 
     public void before(Context ctx) {
+        // Everything but assets depends on who is signed in, so it must not be reused from a cache
+        if (!ctx.path().startsWith("/assets/")) {
+            ctx.header("Cache-Control", "no-store");
+        }
+
         var jwt = ctx.cookie("JWT_TOKEN");
         if (jwt != null) {
             var principal = jwtService.parse(jwt);

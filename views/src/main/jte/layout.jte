@@ -92,7 +92,7 @@
                 tabindex="0"
                 class="menu dropdown-content text-black border-black"
               >
-                <li><a href="/logout">Logout</a></li>
+                <li><a href="/oauth/logout">Logout</a></li>
                 <li>TODO</li>
               </ul>
             </div>
